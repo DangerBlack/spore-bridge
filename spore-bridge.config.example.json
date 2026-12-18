@@ -1,0 +1,23 @@
+{
+  "listen": { "host": "127.0.0.1", "port": 8000 },
+  "trackers": [
+    "udp://tracker.opentrackr.org:1337/announce",
+    "udp://open.stealth.si:80/announce",
+    "udp://tracker.torrent.eu.org:451/announce",
+    "udp://exodus.desync.com:6969/announce",
+    "udp://open.demonii.com:1337/announce"
+  ],
+  "dht": true,
+  "staticPeers": [],
+  "announcePort": 6881,
+  "maxPipesPerTorrent": 20,
+  "maxPipesTotal": 60,
+  "connectTimeoutMs": 5000,
+  "uploadLimitKBps": null,
+  "downloadLimitKBps": null,
+  "logLevel": "info",
+  "encryption": "prefer",
+  "tls": true,
+  "certFile": "",
+  "keyFile": ""
+}

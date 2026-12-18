@@ -1,0 +1,28 @@
+# Build output
+/spore-bridge
+/spore-bridge.exe
+/dist/
+
+# Local configuration (may list private static peers)
+/spore-bridge.config.json
+
+# Captures and local debugging material: HAR files hold visited URLs,
+# headers and sometimes cookies
+/raw/
+*.har
+
+# TLS material: the bridge keeps its certificate in ~/.config/spore-bridge,
+# never in the repository
+*.pem
+*.key
+*.crt
+
+# Local tool settings
+/.claude/
+.vscode/
+.idea/
+
+# Test and profiling output
+*.out
+*.test
+*.prof

@@ -1,0 +1,85 @@
+# Publish a release when a semver tag is pushed:
+#
+#   git tag v0.1.0 && git push origin v0.1.0
+#
+# Tags must be vMAJOR.MINOR.PATCH, optionally with a pre-release
+# (v1.2.0-rc.1, published as a pre-release) and build metadata (+build.5).
+# The workflow runs the unit tests, builds a static binary (CGO_ENABLED=0) for
+# each platform with the version stamped in (`spore-bridge version`), and
+# attaches archives plus SHA256SUMS to a GitHub release.
+
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag is semver
+        id: tag
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$'
+          if ! [[ "$tag" =~ $semver ]]; then
+            echo "Tag $tag is not semver (vMAJOR.MINOR.PATCH[-pre][+build]): no release."
+            exit 1
+          fi
+          prerelease=false
+          [[ "${tag%%+*}" == *-* ]] && prerelease=true
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Unit tests
+        run: go test -count=1 ./...
+
+      - name: Build
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os="${target%/*}"; arch="${target#*/}"
+            name="spore-bridge_${VERSION}_${os}_${arch}"
+            exe=spore-bridge; [ "$os" = windows ] && exe=spore-bridge.exe
+            mkdir -p "build/$name"
+            GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
+              -ldflags "-s -w -X main.version=${VERSION}" \
+              -o "build/$name/$exe" ./cmd/spore-bridge
+            cp README.md LICENSE spore-bridge.config.example.json "build/$name/"
+            if [ "$os" = windows ]; then
+              (cd build && zip -qr "../dist/$name.zip" "$name")
+            else
+              tar -C build -czf "dist/$name.tar.gz" "$name"
+            fi
+          done
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: The binary reports its version
+        run: |
+          tar -xzf "dist/spore-bridge_${{ steps.tag.outputs.version }}_linux_amd64.tar.gz" -C build/
+          "build/spore-bridge_${{ steps.tag.outputs.version }}_linux_amd64/spore-bridge" version | grep -F "${{ steps.tag.outputs.version }}"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          PRERELEASE: ${{ steps.tag.outputs.prerelease }}
+        run: |
+          flags=(--title "spore-bridge $VERSION" --generate-notes --verify-tag)
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          gh release create "$VERSION" dist/* "${flags[@]}"
