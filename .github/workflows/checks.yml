@@ -36,6 +36,16 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor,
+      # and Chrome's sandbox needs them: without this Chrome exits with "No
+      # usable sandbox!". Lifting the restriction on the runner keeps the
+      # tests running Chrome as users do, sandbox on.
+      - name: Allow Chrome's sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Browsers
+        run: |
+          google-chrome --version
+          firefox --version
       # The bridge advertises its WebRTC candidates as mDNS .local names, so
       # these tests need multicast on the runner's interfaces.
       - name: Chrome
