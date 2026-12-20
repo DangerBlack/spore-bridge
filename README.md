@@ -24,6 +24,47 @@ go build ./cmd/spore-bridge        # one static binary (CGO_ENABLED=0 works)
 
 `spore-bridge version` prints the version.
 
+Which archive: `amd64` for Intel and AMD processors, `arm64` for Apple
+Silicon Macs (M1 and later), Windows on ARM and ARM Linux boards.
+
+### First launch on macOS and Windows
+
+The binaries are not code-signed, so macOS and Windows warn the first time.
+The checksum in `SHA256SUMS` is how you know the file is the one the release
+built.
+
+**macOS** refuses to open it ("cannot be opened because the developer cannot
+be verified", or "Apple could not verify…"). Remove the quarantine flag the
+browser put on the download, once:
+
+```sh
+tar -xzf spore-bridge_*_darwin_arm64.tar.gz
+cd spore-bridge_*_darwin_arm64
+xattr -d com.apple.quarantine ./spore-bridge
+./spore-bridge start
+```
+
+Or, after the first refusal, open *System Settings* → *Privacy & Security*
+and click *Open Anyway* next to the message about `spore-bridge`.
+
+**Windows** may show "Windows protected your PC" (SmartScreen). Click *More
+info* → *Run anyway*. Run it from a terminal (PowerShell or Command Prompt)
+in the unzipped folder, because it is a command-line program:
+
+```powershell
+.\spore-bridge.exe start
+```
+
+Windows may also ask whether to allow `spore-bridge` on networks. That is
+for its WebRTC side, which listens on the network interfaces so Firefox can
+reach it but accepts only this machine's own addresses (see
+[Privacy](#privacy)); the tracker itself listens only on `127.0.0.1`. Allowing
+*private networks* is enough. Not tested on Windows yet: if you clicked
+*Cancel* and the browser never opens a pipe, allow it in *Windows Security* →
+*Firewall & network protection* → *Allow an app through firewall*.
+
+**Linux:** nothing to approve. `tar -xzf` keeps the executable bit.
+
 ## Use
 
 ```sh
